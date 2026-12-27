@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#14532d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Cocina Control" />
+  <title>Control Cocina - Mermas y Temperaturas</title>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f5f2;
+      --card: #ffffff;
+      --ink: #18201c;
+      --muted: #5c6861;
+      --accent: #14532d;
+      --accent-soft: #dcfce7;
+      --warn: #b45309;
+      --warn-bg: #fef3c7;
+      --danger: #b91c1c;
+      --danger-bg: #fee2e2;
+      --line: #d6dcd8;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      padding: 16px;
+    }
+    .app { max-width: 1020px; margin: 0 auto; }
+    header {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand img {
+      width: 56px; height: 56px; object-fit: contain;
+      border: 1px dashed var(--line); border-radius: 8px; background: #fafafa;
+      display: none;
+    }
+    .brand .logo-placeholder {
+      width: 56px; height: 56px; border: 1px dashed var(--line); border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11px; color: var(--muted); text-align: center; padding: 4px;
+    }
+    h1 { margin: 0; font-size: 1.15rem; }
+    .sub { font-size: 0.85rem; color: var(--muted); }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    select, input, button {
+      font: inherit;
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--ink);
+    }
+    button { cursor: pointer; font-weight: 600; }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    button.secondary { background: var(--accent-soft); color: var(--accent); border-color: #86efac; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+    .tab { padding: 10px 14px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); }
+    .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .grid-items {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .item-btn {
+      text-align: left;
+      padding: 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fafafa;
+    }
+    .item-btn.selected {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .row > * { flex: 1 1 140px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { border-bottom: 1px solid var(--line); padding: 8px; text-align: left; }
+    th { color: var(--muted); font-size: 0.8rem; text-transform: uppercase; }
+    .badge { padding: 2px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; }
+    .ok { background: var(--accent-soft); color: var(--accent); }
+    .alert { background: var(--danger-bg); color: var(--danger); }
+    .warn { background: var(--warn-bg); color: var(--warn); }
+    .fridge-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 10px;
+    }
+    .fridge-box {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 12px;
+      background: #fcfdfb;
+    }
+    .initials-input { width: 78px; text-transform: uppercase; text-align: center; font-weight: 700; }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <img id="logoPreview" alt="Logo" />
+      <div id="logoPlaceholder" class="logo-placeholder">LOGO</div>
+      <div>
+        <h1 id="t_title">Control de Cocina (Turno Mañana)</h1>
+        <div class="sub" id="t_subtitle">Mermas diarias, neveras y exportación Excel por mes</div>
+      </div>
+    </div>
+    <div class="controls">
+      <select id="langSelect" aria-label="Idioma">
+        <option value="es">Español</option>
+        <option value="it">Italiano</option>
+        <option value="de">Deutsch</option>
+        <option value="en">English</option>
+      </select>
+      <label class="button secondary" style="padding:9px 12px; border-radius:8px; cursor:pointer;">
+        <span id="t_upload_logo">Logo</span>
+        <input type="file" id="logoInput" accept="image/png,image/jpeg" hidden />
+      </label>
+      <button class="primary" id="exportBtn">Excel (.xlsx)</button>
+    </div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="waste" id="tab_waste">Mermas</button>
+    <button class="tab" data-tab="temps" id="tab_temps">Temperaturas</button>
+    <button class="tab" data-tab="month" id="tab_month">Vista Mes a Mes</button>
+    <button class="tab" data-tab="manage" id="tab_manage">Productos</button>
+  </div>
+
+  <!-- MERMAS -->
+  <section class="panel active" id="panel-waste">
+    <div class="card">
+      <h2 id="t_veg" style="margin-top:0;font-size:1rem;">Vegetales</h2>
+      <div class="grid-items" id="vegList"></div>
+      <h2 id="t_char" style="font-size:1rem;">Charcutería</h2>
+      <div class="grid-items" id="charList"></div>
+      <div class="row">
+        <input type="date" id="wasteDate" />
+        <input type="number" step="0.1" min="0" id="wasteQty" placeholder="Peso" />
+        <select id="wasteUnit">
+          <option value="g">g</option>
+          <option value="kg">kg</option>
+        </select>
+        <button class="primary" id="saveWasteBtn">Guardar</button>
+      </div>
+      <div id="selectedLabel" class="muted" style="margin-top:8px;"></div>
+    </div>
+
+    <div class="card">
+      <h3 id="t_waste_log" style="margin-top:0;">Registros de mermas</h3>
+      <div style="overflow:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th id="th_date">Fecha</th>
+              <th id="th_cat">Categoría</th>
+              <th id="th_item">Producto</th>
+              <th id="th_qty">Cantidad (kg)</th>
+              <th id="th_del"></th>
+            </tr>
+          </thead>
+          <tbody id="wasteTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TEMPERATURAS -->
+  <section class="panel" id="panel-temps">
+    <div class="card">
+      <div class="row" style="margin-bottom:12px;">
+        <input type="date" id="tempDate" />
+        <span class="muted" id="t_temp_hint">4 arriba (≤4°C), 5 abajo (≤4°C), 1 congelador (≤-18°C)</span>
+      </div>
+      <div class="fridge-grid" id="fridgeGrid"></div>
+      <div style="margin-top:12px;">
+        <button class="primary" id="saveTempsBtn">Guardar temperaturas</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 id="t_temp_log" style="margin-top:0;">Historial de temperaturas</h3>
+      <div style="overflow:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Equipo</th>
+              <th>°C</th>
+              <th>Iniciales</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody id="tempTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- VISTA MES A MES -->
+  <section class="panel" id="panel-month">
+    <div class="card">
+      <div class="row">
+        <input type="month" id="monthPicker" />
+      </div>
+      <div id="monthSummary" style="margin-top:12px;"></div>
+    </div>
+  </section>
+
+  <!-- PRODUCTOS -->
+  <section class="panel" id="panel-manage">
+    <div class="card">
+      <h3 style="margin-top:0;" id="t_add_product">Añadir producto</h3>
+      <div class="row">
+        <select id="newCat">
+          <option value="veg">Vegetales</option>
+          <option value="char">Charcutería</option>
+        </select>
+        <input type="text" id="newName" placeholder="Nombre del ingrediente" />
+        <button class="primary" id="addProdBtn">Añadir</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+const DEFAULT_PRODUCTS = {
+  veg: ['Cebolla','Berenjena','Champion','Lechuga','Rucula','Artischocke','Cherry Tomate','Basilico'],
+  char: ['Salami napole','Vetricina','Salami piccante','Jamón','Parma','Bresaola','Pancetta','Mortadella','Nduja']
+};
+
+const DEFAULT_FRIDGES = [
+  { id: 'u1', zone: 'up', name: 'Nevera Arriba 1', type: 'fridge', max: 4 },
+  { id: 'u2', zone: 'up', name: 'Nevera Arriba 2', type: 'fridge', max: 4 },
+  { id: 'u3', zone: 'up', name: 'Nevera Arriba 3', type: 'fridge', max: 4 },
+  { id: 'u4', zone: 'up', name: 'Nevera Arriba 4', type: 'fridge', max: 4 },
+  { id: 'd1', zone: 'down', name: 'Nevera Abajo 1', type: 'fridge', max: 4 },
+  { id: 'd2', zone: 'down', name: 'Nevera Abajo 2', type: 'fridge', max: 4 },
+  { id: 'd3', zone: 'down', name: 'Nevera Abajo 3', type: 'fridge', max: 4 },
+  { id: 'd4', zone: 'down', name: 'Nevera Abajo 4', type: 'fridge', max: 4 },
+  { id: 'd5', zone: 'down', name: 'Nevera Abajo 5', type: 'fridge', max: 4 },
+  { id: 'f1', zone: 'freezer', name: 'Congelador', type: 'freezer', max: -18 }
+];
+
+const I18N = {
+  es: { title: 'Control de Cocina (Turno Mañana)', veg: 'Vegetales', char: 'Charcutería', save: 'Guardar', uploadLogo: 'Logo' },
+  it: { title: 'Controllo Cucina (Turno Mattina)', veg: 'Verdure', char: 'Salumi', save: 'Salva', uploadLogo: 'Logo' },
+  de: { title: 'Küchenkontrolle (Frühschicht)', veg: 'Gemüse', char: 'Aufschnitt', save: 'Speichern', uploadLogo: 'Logo' },
+  en: { title: 'Kitchen Control (Morning Shift)', veg: 'Vegetables', char: 'Charcuterie', save: 'Save', uploadLogo: 'Logo' }
+};
+
+const STORAGE_KEY = 'cocina_app_v1';
+let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') || {
+  lang: 'es',
+  logo: '',
+  products: DEFAULT_PRODUCTS,
+  fridges: DEFAULT_FRIDGES,
+  waste: [],
+  temps: []
+};
+let selectedProduct = { cat: 'veg', name: state.products.veg[0] };
+
+const todayStr = new Date().toISOString().slice(0, 10);
+document.getElementById('wasteDate').value = todayStr;
+document.getElementById('tempDate').value = todayStr;
+document.getElementById('monthPicker').value = todayStr.slice(0, 7);
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+function applyLang() {
+  const t = I18N[state.lang] || I18N.es;
+  document.getElementById('langSelect').value = state.lang;
+  document.getElementById('t_title').textContent = t.title;
+  document.getElementById('t_veg').textContent = t.veg;
+  document.getElementById('t_char').textContent = t.char;
+  document.getElementById('saveWasteBtn').textContent = t.save;
+  document.getElementById('t_upload_logo').textContent = t.uploadLogo;
+  if (state.logo) {
+    const img = document.getElementById('logoPreview');
+    img.src = state.logo;
+    img.style.display = 'block';
+    document.getElementById('logoPlaceholder').style.display = 'none';
+  }
+}
+
+function renderProducts() {
+  ['veg', 'char'].forEach(cat => {
+    const box = document.getElementById(cat === 'veg' ? 'vegList' : 'charList');
+    box.innerHTML = '';
+    state.products[cat].forEach(name => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'item-btn' + (selectedProduct.cat === cat && selectedProduct.name === name ? ' selected' : '');
+      btn.textContent = name;
+      btn.onclick = () => {
+        selectedProduct = { cat, name };
+        renderProducts();
+      };
+      box.appendChild(btn);
+    });
+  });
+  document.getElementById('selectedLabel').textContent = `${selectedProduct.cat === 'veg' ? 'Vegetales' : 'Charcutería'}: ${selectedProduct.name}`;
+}
+
+function renderWaste() {
+  const tbody = document.getElementById('wasteTableBody');
+  tbody.innerHTML = '';
+  [...state.waste].reverse().forEach((r, idx) => {
+    const realIdx = state.waste.length - 1 - idx;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${r.date}</td><td>${r.cat}</td><td>${r.name}</td><td>${r.kg.toFixed(3)}</td><td><button onclick="deleteWaste(${realIdx})">X</button></td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+window.deleteWaste = (idx) => {
+  state.waste.splice(idx, 1);
+  saveState();
+  renderWaste();
+  renderMonth();
+};
+
+function renderFridges() {
+  const grid = document.getElementById('fridgeGrid');
+  grid.innerHTML = '';
+  state.fridges.forEach(f => {
+    const div = document.createElement('div');
+    div.className = 'fridge-box';
+    div.innerHTML = `
+      <strong>${f.name}</strong>
+      <div class="muted">Max: ${f.max}°C</div>
+      <div class="row" style="margin-top:8px;">
+        <input type="number" step="0.1" data-temp="${f.id}" placeholder="°C" />
+        <input type="text" maxlength="2" class="initials-input" data-init="${f.id}" placeholder="AA" oninput="this.value=this.value.toUpperCase().replace(/[^A-Z]/g,'')" />
+      </div>
+    `;
+    grid.appendChild(div);
+  });
+}
+
+function renderTemps() {
+  const tbody = document.getElementById('tempTableBody');
+  tbody.innerHTML = '';
+  [...state.temps].reverse().forEach(r => {
+    const ok = r.temp <= r.max;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${r.date}</td><td>${r.name}</td><td>${r.temp}°C</td><td><strong>${r.initials}</strong></td><td><span class="badge ${ok ? 'ok' : 'alert'}">${ok ? 'OK' : 'ALERTA'}</span></td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function renderMonth() {
+  const m = document.getElementById('monthPicker').value;
+  const w = state.waste.filter(r => r.date.startsWith(m));
+  const t = state.temps.filter(r => r.date.startsWith(m));
+  const totalKg = w.reduce((acc, r) => acc + r.kg, 0);
+  const alerts = t.filter(r => r.temp > r.max).length;
+  document.getElementById('monthSummary').innerHTML = `
+    <p><strong>Mes ${m}:</strong> ${totalKg.toFixed(3)} kg desechados · ${t.length} lecturas · <span class="badge ${alerts ? 'alert' : 'ok'}">${alerts} alertas</span></p>
+  `;
+}
+
+document.getElementById('saveWasteBtn').onclick = () => {
+  const date = document.getElementById('wasteDate').value;
+  const qty = parseFloat(document.getElementById('wasteQty').value);
+  const unit = document.getElementById('wasteUnit').value;
+  if (!date || isNaN(qty) || qty <= 0) return;
+  const kg = unit === 'kg' ? qty : qty / 1000;
+  state.waste.push({ date, cat: selectedProduct.cat, name: selectedProduct.name, kg });
+  document.getElementById('wasteQty').value = '';
+  saveState();
+  renderWaste();
+  renderMonth();
+};
+
+document.getElementById('saveTempsBtn').onclick = () => {
+  const date = document.getElementById('tempDate').value;
+  state.fridges.forEach(f => {
+    const tempVal = parseFloat(document.querySelector(`[data-temp="${f.id}"]`).value);
+    const initials = (document.querySelector(`[data-init="${f.id}"]`).value || '').trim().toUpperCase();
+    if (!isNaN(tempVal)) {
+      state.temps.push({ date, id: f.id, name: f.name, max: f.max, temp: tempVal, initials: initials || '--' });
+    }
+  });
+  saveState();
+  renderTemps();
+  renderMonth();
+};
+
+document.getElementById('addProdBtn').onclick = () => {
+  const cat = document.getElementById('newCat').value;
+  const name = document.getElementById('newName').value.trim();
+  if (!name) return;
+  state.products[cat].push(name);
+  document.getElementById('newName').value = '';
+  saveState();
+  renderProducts();
+};
+
+document.getElementById('logoInput').onchange = (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    state.logo = reader.result;
+    saveState();
+    applyLang();
+  };
+  reader.readAsDataURL(file);
+};
+
+document.getElementById('langSelect').onchange = (e) => {
+  state.lang = e.target.value;
+  saveState();
+  applyLang();
+};
+
+document.getElementById('monthPicker').onchange = renderMonth;
+
+document.querySelectorAll('.tab').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+    if (btn.dataset.tab === 'month') renderMonth();
+  };
+});
+
+document.getElementById('exportBtn').onclick = () => {
+  const m = document.getElementById('monthPicker').value;
+  const wb = XLSX.utils.book_new();
+  const wasteRows = [
+    ['ESPACIO PARA LOGO DEL RESTAURANTE', '', '', ''],
+    ['Fecha', 'Categoría', 'Producto', 'Peso (kg)'],
+    ...state.waste.filter(r => r.date.startsWith(m)).map(r => [r.date, r.cat, r.name, r.kg])
+  ];
+  const tempRows = [
+    ['ESPACIO PARA LOGO DEL RESTAURANTE', '', '', '', ''],
+    ['Fecha', 'Equipo', 'Temp (°C)', 'Iniciales', 'Estado'],
+    ...state.temps.filter(r => r.date.startsWith(m)).map(r => [r.date, r.name, r.temp, r.initials, r.temp <= r.max ? 'OK' : 'ALERTA'])
+  ];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(wasteRows), `Mermas_${m}`);
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(tempRows), `Temps_${m}`);
+  XLSX.writeFile(wb, `Control_Cocina_${m}.xlsx`);
+};
+
+applyLang();
+renderProducts();
+renderWaste();
+renderFridges();
+renderTemps();
+renderMonth();
+</script>
+</body>
+</html>
